@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>microGPT: индекс интерпретаций</title>
+  <style>
+    :root {
+      --bg-top: #f4efe6;
+      --bg-bottom: #eaf1ff;
+      --ink: #1f2933;
+      --muted: #52606d;
+      --card: #ffffff;
+      --line: #d8dee9;
+      --accent: #20639b;
+      --accent-2: #f26b38;
+      --shadow: 0 14px 32px rgba(31, 41, 51, 0.12);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Manrope", "Avenir Next", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(900px 500px at 8% 0%, #ffefdf 0%, transparent 62%),
+        radial-gradient(1000px 600px at 100% 0%, #dfeaff 0%, transparent 58%),
+        linear-gradient(165deg, var(--bg-top), var(--bg-bottom));
+      display: grid;
+      place-items: center;
+      padding: 2rem 1rem;
+    }
+
+    .page {
+      width: min(940px, 100%);
+    }
+
+    .hero {
+      margin-bottom: 1.2rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 5vw, 3rem);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+
+    .intro {
+      margin: 0.9rem 0 0;
+      max-width: 72ch;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 1.04rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 1rem;
+      margin: 1.4rem 0 1.1rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1.05rem 1.1rem 1.2rem;
+      box-shadow: var(--shadow);
+    }
+
+    .label {
+      display: inline-block;
+      margin-bottom: 0.65rem;
+      padding: 0.24rem 0.58rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(90deg, var(--accent), #2c7fb8);
+      letter-spacing: 0.01em;
+      text-transform: uppercase;
+    }
+
+    .label.codex {
+      background: linear-gradient(90deg, var(--accent-2), #f39c54);
+    }
+
+    .card h2 {
+      margin: 0 0 0.38rem;
+      font-size: 1.23rem;
+      line-height: 1.3;
+    }
+
+    .meta {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+      line-height: 1.45;
+    }
+
+    .card a {
+      display: inline-block;
+      margin-top: 0.9rem;
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .card a:hover {
+      text-decoration: underline;
+    }
+
+    .footer-link {
+      margin-top: 0.2rem;
+      font-size: 0.96rem;
+      color: var(--muted);
+    }
+
+    .footer-link a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .footer-link a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <h1>microGPT: две интерпретации гайда</h1>
+      <p class="intro">
+        <strong>microGPT</strong> — это предельно упрощенная реализация GPT от Андрея Карпати:
+        практически весь алгоритмический смысл LLM в одном dependency-free Python-файле
+        (около 200 строк в текущей версии), где модель и лосс разложены до базовых операций
+        (<code>+</code>, <code>*</code>, <code>**</code>, <code>log</code>, <code>exp</code>),
+        а градиенты считает мини-движок autograd (micrograd) с оптимизацией Adam.
+      </p>
+      <p class="intro">
+        На этой странице собраны две независимые интерпретации этого гайда:
+        одна сделана в Claude app, вторая — в Codex App. Ниже — прямые ссылки
+        на обе версии и оригинальный gist Карпати.
+      </p>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <span class="label">Claude App</span>
+        <h2>Интерпретация от Claude</h2>
+        <p class="meta">Модель: Claude Opus 4.6</p>
+        <a href="claude_microgpt_guide_ru.html">Открыть</a>
+      </article>
+
+      <article class="card">
+        <span class="label codex">Codex App</span>
+        <h2>Интерпретация от Codex</h2>
+        <p class="meta">Модель: GPT-5.3-Codex Extra High</p>
+        <a href="codex_microgpt_guide_ru.html">Открыть</a>
+      </article>
+    </section>
+
+    <p class="footer-link">
+      Оригинальный gist Андрея Карпати:
+      <a href="https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/cf7331b50c97c33b121b27b495fda181ca44f0bf/microgpt.py" target="_blank" rel="noopener noreferrer">
+        microgpt.py
+      </a>
+    </p>
+  </main>
+</body>
+</html>

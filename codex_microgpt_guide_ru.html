@@ -1,0 +1,1672 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>microGPT: интерактивный визуальный гайд</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23ff7a59'/%3E%3Cpath d='M18 18h10l6 11 6-11h10v28h-8V31l-8 13-8-13v15h-8z' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Literata:opsz,wght@7..72,500;7..72,700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-a: #f4f8ff;
+      --bg-b: #fff7ef;
+      --card: #ffffff;
+      --ink: #14213d;
+      --muted: #5a6783;
+      --accent: #ff7a59;
+      --accent-2: #2d93ad;
+      --accent-3: #56b870;
+      --line: #dfe6f6;
+      --soft: #eef3ff;
+      --danger: #e36d6d;
+      --radius: 18px;
+      --shadow: 0 20px 40px rgba(20, 33, 61, 0.08);
+      --mono: "IBM Plex Mono", "SF Mono", "Consolas", "Menlo", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      color: var(--ink);
+      font-family: "Manrope", "Avenir Next", "Segoe UI", sans-serif;
+      background:
+        radial-gradient(1200px 700px at 6% -10%, #d7e7ff 0%, transparent 60%),
+        radial-gradient(1000px 600px at 96% 0%, #ffe7cf 0%, transparent 62%),
+        linear-gradient(160deg, var(--bg-a), var(--bg-b));
+      min-height: 100%;
+    }
+
+    a {
+      color: var(--accent-2);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .page {
+      width: min(1200px, calc(100% - 2.5rem));
+      margin: 0 auto 3rem;
+    }
+
+    .hero {
+      padding: 3rem 0 1.8rem;
+    }
+
+    .title {
+      margin: 0;
+      font-family: "Literata", "Georgia", serif;
+      font-size: clamp(2rem, 4vw, 3.6rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      max-width: 16ch;
+    }
+
+    .subtitle {
+      margin: 0.9rem 0 1.4rem;
+      color: var(--muted);
+      max-width: 72ch;
+      font-size: 1.08rem;
+      line-height: 1.6;
+    }
+
+    .hero-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border: 1px solid #c8dbff;
+      background: #f9fcff;
+      color: #1f5a8e;
+      padding: 0.48rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.8rem;
+    }
+
+    .kpi {
+      background: var(--card);
+      border: 1px solid #e2ebff;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 0.9rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, rgba(45, 147, 173, 0.11), rgba(255, 122, 89, 0.11));
+      pointer-events: none;
+    }
+
+    .kpi strong {
+      display: block;
+      font-size: 1.35rem;
+      margin-bottom: 0.2rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .kpi span {
+      position: relative;
+      z-index: 1;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid #e3e9f7;
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: 1.2rem 1.2rem 1.25rem;
+    }
+
+    .section {
+      margin-top: 1rem;
+    }
+
+    .section h2 {
+      font-family: "Literata", "Georgia", serif;
+      font-size: clamp(1.35rem, 2vw, 2.1rem);
+      margin: 0 0 0.55rem;
+      letter-spacing: -0.01em;
+    }
+
+    .section p.lead {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 500ms ease, transform 500ms ease;
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .pipeline {
+      margin-top: 1rem;
+      display: grid;
+      gap: 0.7rem;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    }
+
+    .pipeline-btn {
+      width: 100%;
+      text-align: left;
+      border: 1px solid #dbe6ff;
+      background: linear-gradient(180deg, #fdfefe, #f4f8ff);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 0.62rem 0.75rem;
+      cursor: pointer;
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+      font: inherit;
+    }
+
+    .pipeline-btn:hover {
+      transform: translateY(-2px);
+      border-color: #bfd2ff;
+      box-shadow: 0 10px 24px rgba(45, 147, 173, 0.17);
+    }
+
+    .pipeline-btn.active {
+      border-color: #91bbff;
+      background: linear-gradient(120deg, #eef5ff, #fff1e8);
+    }
+
+    .pipeline-btn .num {
+      display: inline-flex;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin-right: 0.45rem;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      background: #e2ebff;
+      color: #2d4f87;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+
+    .pipeline-info {
+      margin-top: 0.85rem;
+      border: 1px dashed #c7d9ff;
+      border-radius: 12px;
+      background: #f8fbff;
+      padding: 0.9rem;
+    }
+
+    .pipeline-info h3 {
+      margin: 0 0 0.25rem;
+      font-size: 1.05rem;
+    }
+
+    .pipeline-info p {
+      margin: 0.25rem 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .pipeline-info .lines {
+      color: #496082;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+    }
+
+    .two-col {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .code-map {
+      margin-top: 1rem;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+
+    .tab-btn {
+      border: 1px solid #d6e1fb;
+      background: #f7faff;
+      color: #2f4d80;
+      font: inherit;
+      font-size: 0.88rem;
+      padding: 0.38rem 0.65rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+
+    .tab-btn.active {
+      background: #e7f0ff;
+      border-color: #9ebdf8;
+      color: #183863;
+    }
+
+    .map-panel {
+      border: 1px solid #dde7f8;
+      border-radius: 14px;
+      background: #fbfdff;
+      padding: 0.9rem;
+    }
+
+    .map-panel h3 {
+      margin: 0;
+      font-size: 1.06rem;
+    }
+
+    .map-panel p {
+      margin: 0.55rem 0;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .code-mini {
+      margin: 0.6rem 0 0;
+      background: #f2f7ff;
+      border: 1px solid #d8e3fa;
+      border-radius: 10px;
+      padding: 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      overflow: auto;
+      color: #233455;
+    }
+
+    .formula {
+      margin-top: 0.7rem;
+      border: 1px solid #d7e3fb;
+      background: #f7faff;
+      border-radius: 12px;
+      padding: 0.7rem;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #29466f;
+      overflow: auto;
+    }
+
+    .control-grid {
+      display: grid;
+      gap: 0.8rem;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      margin-top: 0.85rem;
+    }
+
+    .control {
+      display: grid;
+      gap: 0.28rem;
+      border: 1px solid #dde7fb;
+      border-radius: 11px;
+      padding: 0.6rem 0.62rem;
+      background: #fbfdff;
+    }
+
+    .control label {
+      font-size: 0.85rem;
+      color: #304c76;
+      font-weight: 700;
+    }
+
+    .control output {
+      font-family: var(--mono);
+      color: #4d6189;
+      font-size: 0.85rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #3b7ddd;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      border: 1px solid #cad9f5;
+      border-radius: 8px;
+      padding: 0.45rem 0.52rem;
+      background: #ffffff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    .btn {
+      border: 1px solid #a8c7ff;
+      background: linear-gradient(120deg, #f0f6ff, #fff3ea);
+      color: #214a7a;
+      border-radius: 10px;
+      font: inherit;
+      font-weight: 700;
+      padding: 0.5rem 0.7rem;
+      cursor: pointer;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(45, 147, 173, 0.15);
+    }
+
+    .grid-2-1 {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .value-box {
+      border: 1px solid #dce7fc;
+      border-radius: 11px;
+      background: #fbfdff;
+      padding: 0.68rem 0.75rem;
+    }
+
+    .value-box strong {
+      display: block;
+      font-size: 0.98rem;
+      margin-bottom: 0.2rem;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.35rem 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.83rem;
+      color: #364f76;
+      margin-top: 0.28rem;
+    }
+
+    .autograd-canvas {
+      border: 1px solid #dce6fa;
+      background: #f9fcff;
+      border-radius: 14px;
+      padding: 0.5rem;
+      overflow: auto;
+    }
+
+    .autograd-canvas svg {
+      min-width: 0;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 640 / 280;
+      display: block;
+    }
+
+    .node {
+      fill: #ffffff;
+      stroke: #c4d5f8;
+      stroke-width: 1.6;
+      rx: 10;
+    }
+
+    .node-label {
+      font-size: 13px;
+      fill: #244670;
+      font-family: var(--mono);
+    }
+
+    .node-grad {
+      font-size: 11px;
+      fill: #56698b;
+      font-family: var(--mono);
+    }
+
+    .edge {
+      stroke: #b4c8ef;
+      stroke-width: 1.4;
+    }
+
+    .matrix-wrap {
+      margin-top: 0.75rem;
+      overflow: auto;
+      border: 1px solid #d9e5fb;
+      border-radius: 12px;
+      background: #fcfeff;
+      padding: 0.55rem;
+    }
+
+    .matrix {
+      border-collapse: collapse;
+      min-width: 520px;
+      width: 100%;
+      text-align: center;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+
+    .matrix th,
+    .matrix td {
+      border: 1px solid #e4ecff;
+      padding: 0.35rem 0.3rem;
+    }
+
+    .matrix th {
+      background: #f3f8ff;
+      color: #375680;
+      font-weight: 700;
+    }
+
+    .matrix td {
+      color: #1f3557;
+      min-width: 50px;
+    }
+
+    .mini-note {
+      margin-top: 0.5rem;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .param-summary {
+      margin-top: 0.75rem;
+      display: grid;
+      gap: 0.7rem;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+
+    .param-card {
+      border: 1px solid #dde7fb;
+      background: #fbfdff;
+      border-radius: 11px;
+      padding: 0.66rem 0.72rem;
+    }
+
+    .param-card strong {
+      font-size: 1.06rem;
+      display: block;
+      margin-bottom: 0.24rem;
+    }
+
+    .param-card span {
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .bars {
+      margin-top: 0.85rem;
+      border: 1px solid #dde7fb;
+      border-radius: 12px;
+      overflow: hidden;
+      height: 24px;
+      display: flex;
+      background: #f5f8ff;
+    }
+
+    .bar {
+      height: 100%;
+      transition: width 220ms ease;
+    }
+
+    .bar.embed { background: #73a0ff; }
+    .bar.transform { background: #ff8f71; }
+    .bar.head { background: #5dbc83; }
+
+    .legend {
+      margin-top: 0.48rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      color: #425f8f;
+      font-size: 0.82rem;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 0.3rem;
+      vertical-align: middle;
+    }
+
+    .timeline-wrap {
+      margin-top: 0.8rem;
+      display: grid;
+      gap: 0.8rem;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .timeline-list {
+      border: 1px solid #dce7fb;
+      border-radius: 12px;
+      background: #fbfdff;
+      padding: 0.5rem;
+    }
+
+    .timeline-item {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 0.48rem 0.55rem;
+      margin-bottom: 0.35rem;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+
+    .timeline-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .timeline-item:hover {
+      border-color: #c7dafd;
+      background: #f6faff;
+    }
+
+    .timeline-item.active {
+      border-color: #93bcff;
+      background: #edf4ff;
+    }
+
+    .timeline-item .title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin: 0;
+      max-width: none;
+      font-family: "Manrope", "Avenir Next", "Segoe UI", sans-serif;
+    }
+
+    .timeline-item .meta {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #5d7199;
+    }
+
+    .timeline-panel {
+      border: 1px solid #dce8fb;
+      background: #f8fbff;
+      border-radius: 12px;
+      padding: 0.75rem;
+    }
+
+    .timeline-panel h3 {
+      margin: 0 0 0.35rem;
+      font-size: 1rem;
+    }
+
+    .timeline-panel p {
+      margin: 0.3rem 0;
+      color: var(--muted);
+      line-height: 1.52;
+    }
+
+    .slider-row {
+      margin-top: 0.5rem;
+      display: grid;
+      gap: 0.45rem;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+    }
+
+    .slider-row label {
+      font-size: 0.85rem;
+      color: #34557f;
+      font-weight: 700;
+    }
+
+    .dist-bars {
+      margin-top: 0.8rem;
+      display: grid;
+      gap: 0.38rem;
+    }
+
+    .dist-row {
+      display: grid;
+      grid-template-columns: 95px 1fr 52px;
+      gap: 0.5rem;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 0.81rem;
+      color: #355079;
+    }
+
+    .dist-track {
+      background: #edf3ff;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #d8e4fb;
+    }
+
+    .dist-fill {
+      height: 16px;
+      background: linear-gradient(90deg, #ff9b73, #ffc687);
+      width: 0;
+      transition: width 180ms ease;
+    }
+
+    .samples {
+      margin-top: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .sample-chip {
+      border: 1px solid #d4e2fc;
+      background: #f6faff;
+      border-radius: 999px;
+      padding: 0.25rem 0.52rem;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #2f4a73;
+    }
+
+    .pill {
+      display: inline-block;
+      border: 1px solid #d4e2ff;
+      background: #f4f8ff;
+      border-radius: 999px;
+      padding: 0.25rem 0.52rem;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #304e7d;
+      margin-right: 0.4rem;
+      margin-top: 0.25rem;
+    }
+
+    .footer-note {
+      margin: 1.4rem 0 2rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+      text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      .grid-2-1,
+      .two-col,
+      .timeline-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .page {
+        width: calc(100% - 1.2rem);
+      }
+
+      .hero {
+        padding-top: 2rem;
+      }
+
+      .card {
+        padding: 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero reveal">
+      <h1 class="title">microGPT: как работает GPT в одном маленьком файле</h1>
+      <p class="subtitle">
+        Этот интерактивный гайд разбирает файл <code>microgpt.py</code> построчно: от загрузки данных и собственного autograd
+        до внимания, Adam-обновления и генерации новых имён. Все объяснения ниже даны на русском языке и в светлой теме.
+      </p>
+      <div class="hero-links">
+        <a class="chip-link" href="https://gist.githubusercontent.com/karpathy/8627fe009c40f57531cb18360106ce95/raw/cf7331b50c97c33b121b27b495fda181ca44f0bf/microgpt.py" target="_blank" rel="noreferrer">Открыть исходник microgpt.py</a>
+      </div>
+      <div class="kpi-grid">
+        <article class="kpi"><strong>199 строк</strong><span>полный цикл обучения + инференс</span></article>
+        <article class="kpi"><strong>0 ML-фреймворков</strong><span>без PyTorch/NumPy в модели</span></article>
+        <article class="kpi"><strong>Autograd вручную</strong><span>цепное правило через граф вычислений</span></article>
+        <article class="kpi"><strong>GPT-скелет</strong><span>эмбеддинги, attention, MLP, Adam, sampling</span></article>
+      </div>
+    </header>
+
+    <section class="section card reveal">
+      <h2>1) Карта пайплайна: от текста до новых слов</h2>
+      <p class="lead">
+        Нажимайте этапы, чтобы увидеть роль каждого блока в файле. Это поможет сначала понять общую логику, а уже потом детали.
+      </p>
+      <div class="pipeline" id="pipeline"></div>
+      <div class="pipeline-info" id="pipelineInfo"></div>
+    </section>
+
+    <section class="section card reveal code-map">
+      <h2>2) Карта исходника по блокам</h2>
+      <p class="lead">Выберите модуль и посмотрите, что он делает, где находится и какая у него ключевая идея.</p>
+      <div class="tabs" id="codeTabs"></div>
+      <article class="map-panel" id="mapPanel"></article>
+    </section>
+
+    <section class="section card reveal">
+      <h2>3) Лаборатория цепного правила (Autograd)</h2>
+      <p class="lead">
+        В `Value.backward()` градиенты идут по графу в обратном топологическом порядке. Ниже мини-симулятор на выражении
+        <code>loss = ReLU(a*b + c)^2</code> в стиле класса `Value`.
+      </p>
+      <div class="grid-2-1">
+        <div>
+          <div class="control-grid">
+            <div class="control">
+              <label for="agA">a</label>
+              <input type="range" id="agA" min="-3" max="3" step="0.1" value="1.2">
+              <output id="agAOut">1.2</output>
+            </div>
+            <div class="control">
+              <label for="agB">b</label>
+              <input type="range" id="agB" min="-3" max="3" step="0.1" value="0.9">
+              <output id="agBOut">0.9</output>
+            </div>
+            <div class="control">
+              <label for="agC">c</label>
+              <input type="range" id="agC" min="-3" max="3" step="0.1" value="-0.5">
+              <output id="agCOut">-0.5</output>
+            </div>
+          </div>
+          <div class="formula" id="agFormula"></div>
+          <div class="value-box">
+            <strong>Градиенты по входам</strong>
+            <div class="kv" id="agGrads"></div>
+          </div>
+        </div>
+        <div class="autograd-canvas">
+          <svg viewBox="0 0 640 280" role="img" aria-label="Граф вычислений autograd">
+            <line class="edge" x1="70" y1="80" x2="170" y2="80"></line>
+            <line class="edge" x1="70" y1="160" x2="170" y2="80"></line>
+            <line class="edge" x1="260" y1="80" x2="360" y2="80"></line>
+            <line class="edge" x1="260" y1="200" x2="360" y2="80"></line>
+            <line class="edge" x1="450" y1="80" x2="550" y2="80"></line>
+            <line class="edge" x1="450" y1="80" x2="550" y2="170"></line>
+            <line class="edge" x1="550" y1="170" x2="550" y2="80"></line>
+
+            <rect class="node" id="nodeA" x="15" y="53" width="110" height="54"></rect>
+            <text class="node-label" id="labA" x="24" y="75">a = 0.0</text>
+            <text class="node-grad" id="gradA" x="24" y="94">dL/da = 0.0</text>
+
+            <rect class="node" id="nodeB" x="15" y="133" width="110" height="54"></rect>
+            <text class="node-label" id="labB" x="24" y="155">b = 0.0</text>
+            <text class="node-grad" id="gradB" x="24" y="174">dL/db = 0.0</text>
+
+            <rect class="node" id="nodeMul" x="160" y="53" width="120" height="54"></rect>
+            <text class="node-label" id="labMul" x="169" y="75">u = a*b</text>
+            <text class="node-grad" id="gradMul" x="169" y="94">dL/du = 0.0</text>
+
+            <rect class="node" id="nodeC" x="160" y="173" width="120" height="54"></rect>
+            <text class="node-label" id="labC" x="169" y="195">c = 0.0</text>
+            <text class="node-grad" id="gradC" x="169" y="214">dL/dc = 0.0</text>
+
+            <rect class="node" id="nodeAdd" x="350" y="53" width="120" height="54"></rect>
+            <text class="node-label" id="labAdd" x="359" y="75">v = u+c</text>
+            <text class="node-grad" id="gradAdd" x="359" y="94">dL/dv = 0.0</text>
+
+            <rect class="node" id="nodeRelu" x="490" y="53" width="120" height="54"></rect>
+            <text class="node-label" id="labRelu" x="499" y="75">r=ReLU</text>
+            <text class="node-grad" id="gradRelu" x="499" y="94">dL/dr</text>
+
+            <rect class="node" id="nodeLoss" x="490" y="143" width="120" height="54"></rect>
+            <text class="node-label" id="labLoss" x="499" y="165">L=r^2</text>
+            <text class="node-grad" id="gradLoss" x="499" y="184">dL/dL=1</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="section card reveal">
+      <h2>4) Визуализация self-attention по головам</h2>
+      <p class="lead">
+        В коде каждое новое положение добавляет свои `k` и `v` в кэш (`keys/values`) и вычисляет веса внимания через softmax.
+        Ниже демонстрация той же идеи: матрица показывает, на какие прошлые символы смотрит каждый текущий символ.
+      </p>
+      <div class="control-grid">
+        <div class="control">
+          <label for="attnText">Текст (посимвольно, до 10 символов)</label>
+          <input id="attnText" type="text" value="анна" maxlength="10">
+          <output>Будет добавлен BOS в начало</output>
+        </div>
+        <div class="control">
+          <label for="attnHead">Голова внимания</label>
+          <select id="attnHead">
+            <option value="0">Head 1</option>
+            <option value="1">Head 2</option>
+            <option value="2">Head 3</option>
+            <option value="3">Head 4</option>
+          </select>
+          <output>Размер головы: 4 (при n_embd=16 и n_head=4)</output>
+        </div>
+        <div class="control">
+          <label>Действие</label>
+          <button class="btn" id="attnRun" type="button">Пересчитать матрицу</button>
+          <output id="attnTokensInfo">токены: 0</output>
+        </div>
+      </div>
+      <div class="matrix-wrap">
+        <table class="matrix" id="attnMatrix"></table>
+      </div>
+      <p class="mini-note" id="attnNote"></p>
+    </section>
+
+    <section class="section card reveal">
+      <h2>5) Калькулятор размера модели</h2>
+      <p class="lead">
+        В этом `microgpt.py` веса создаются вручную матрицами без bias и без trainable-параметров в нормализации.
+        Формула ниже соответствует строкам создания `state_dict`.
+      </p>
+      <div class="control-grid">
+        <div class="control">
+          <label for="pVocab">vocab_size</label>
+          <input type="range" id="pVocab" min="10" max="120" step="1" value="27">
+          <output id="pVocabOut">27</output>
+        </div>
+        <div class="control">
+          <label for="pEmbd">n_embd</label>
+          <input type="range" id="pEmbd" min="8" max="128" step="8" value="16">
+          <output id="pEmbdOut">16</output>
+        </div>
+        <div class="control">
+          <label for="pLayer">n_layer</label>
+          <input type="range" id="pLayer" min="1" max="8" step="1" value="1">
+          <output id="pLayerOut">1</output>
+        </div>
+        <div class="control">
+          <label for="pBlock">block_size</label>
+          <input type="range" id="pBlock" min="4" max="128" step="4" value="16">
+          <output id="pBlockOut">16</output>
+        </div>
+      </div>
+      <div class="formula" id="paramFormula"></div>
+      <div class="bars">
+        <div class="bar embed" id="barEmbed"></div>
+        <div class="bar transform" id="barTransform"></div>
+        <div class="bar head" id="barHead"></div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#73a0ff;"></i>Эмбеддинги</span>
+        <span><i class="dot" style="background:#ff8f71;"></i>Трансформер-блоки</span>
+        <span><i class="dot" style="background:#5dbc83;"></i>LM head</span>
+      </div>
+      <div class="param-summary" id="paramSummary"></div>
+    </section>
+
+    <section class="section card reveal">
+      <h2>6) Тренировочный цикл как интерактивный таймлайн</h2>
+      <p class="lead">
+        Переключайте этапы цикла `for step in range(num_steps)` и смотрите, что происходит в этот момент и какие строки отвечают за шаг.
+      </p>
+      <div class="timeline-wrap">
+        <div class="timeline-list" id="loopList"></div>
+        <div class="timeline-panel" id="loopPanel"></div>
+      </div>
+      <div class="slider-row">
+        <label for="loopRange">Этап</label>
+        <input type="range" id="loopRange" min="1" max="7" value="1">
+        <output id="loopRangeOut">1 / 7</output>
+      </div>
+    </section>
+
+    <section class="section card reveal">
+      <h2>7) Песочница Adam-обновления</h2>
+      <p class="lead">
+        В строках 177-181 параметры обновляются вручную по формулам Adam. Подставьте свои числа и посмотрите один шаг обновления.
+      </p>
+      <div class="two-col">
+        <div class="control-grid">
+          <div class="control"><label for="adP">Текущий параметр p</label><input type="number" id="adP" value="0.1200" step="0.0001"></div>
+          <div class="control"><label for="adG">Градиент g</label><input type="number" id="adG" value="-0.3800" step="0.0001"></div>
+          <div class="control"><label for="adM">m (до шага)</label><input type="number" id="adM" value="0.0500" step="0.0001"></div>
+          <div class="control"><label for="adV">v (до шага)</label><input type="number" id="adV" value="0.0200" step="0.0001"></div>
+          <div class="control"><label for="adT">step (начиная с 1)</label><input type="number" id="adT" value="10" min="1" step="1"></div>
+          <div class="control"><label for="adLr">learning_rate</label><input type="number" id="adLr" value="0.01" step="0.0001"></div>
+          <div class="control"><label for="adB1">beta1</label><input type="number" id="adB1" value="0.85" step="0.01"></div>
+          <div class="control"><label for="adB2">beta2</label><input type="number" id="adB2" value="0.99" step="0.001"></div>
+          <div class="control"><label for="adEps">eps</label><input type="number" id="adEps" value="1e-8" step="1e-8"></div>
+          <div class="control">
+            <label>Действие</label>
+            <button id="adamRun" class="btn" type="button">Посчитать шаг Adam</button>
+            <output>Схема как в `microgpt.py`</output>
+          </div>
+        </div>
+        <div>
+          <div class="formula" id="adamFormula"></div>
+          <div class="value-box">
+            <strong>Результат шага</strong>
+            <div class="kv" id="adamOut"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section card reveal">
+      <h2>8) Температура генерации: почему модель пишет по-разному</h2>
+      <p class="lead">
+        При инференсе логиты делятся на `temperature` (строка 195), затем делается softmax и случайный выбор. Ниже видно,
+        как температура сжимает или выравнивает распределение вероятностей.
+      </p>
+      <div class="slider-row">
+        <label for="tempRange">temperature</label>
+        <input type="range" id="tempRange" min="0.2" max="1.5" step="0.05" value="0.5">
+        <output id="tempOut">0.50</output>
+      </div>
+      <div class="dist-bars" id="tempBars"></div>
+      <div class="control-grid">
+        <div class="control">
+          <label>Сэмплинг</label>
+          <button class="btn" id="sampleOne" type="button">Сгенерировать 1 токен</button>
+          <output id="sampleInfo">Нажмите кнопку</output>
+        </div>
+        <div class="control">
+          <label>Сброс истории</label>
+          <button class="btn" id="sampleReset" type="button">Очистить</button>
+          <output>История выводится ниже</output>
+        </div>
+      </div>
+      <div class="samples" id="sampleChips"></div>
+    </section>
+
+    <section class="section card reveal">
+      <h2>9) Что важно понять после разбора</h2>
+      <p class="lead">
+        Этот файл ценен тем, что показывает не «оптимальный» production-код, а чистую суть алгоритма. Если вы поняли пункты ниже,
+        то устройство GPT уже в руках.
+      </p>
+      <p>
+        <span class="pill">`Value` хранит число + локальные производные</span>
+        <span class="pill">`backward()` строит топологический порядок и гонит градиент назад</span>
+        <span class="pill">`gpt()` получает 1 токен и обновляет контекст через `keys/values`</span>
+        <span class="pill">attention = softmax(dot(q, k)) * v</span>
+        <span class="pill">ошибка = средний NLL по последовательности</span>
+        <span class="pill">Adam обновляет каждый scalar-parameter отдельно</span>
+        <span class="pill">inference: temperature + random.choices</span>
+      </p>
+      <p class="mini-note">
+        Быстрый порядок чтения файла: 1) строки 29-72 (autograd), 2) 74-90 (инициализация весов), 3) 92-144 (`gpt`),
+        4) 151-184 (обучение), 5) 186-200 (генерация).
+      </p>
+    </section>
+
+    <p class="footer-note">
+      Интерактивный гайд создан по ревизии `microgpt.py`, указанной в вашей ссылке. Все блоки выше можно трогать и
+      изучать в любом порядке: сначала картину целиком, потом математику шаг за шагом.
+    </p>
+  </div>
+
+  <script>
+    const pipelineStages = [
+      {
+        title: "Загрузка данных",
+        lines: "15-21",
+        text: "Если файла input.txt нет, код скачивает names.txt, затем читает документы и перемешивает их."
+      },
+      {
+        title: "Токенизация",
+        lines: "23-27",
+        text: "Строится словарь уникальных символов, добавляется спец-токен BOS. Токены здесь посимвольные."
+      },
+      {
+        title: "Autograd",
+        lines: "29-72",
+        text: "Класс Value хранит число, связи графа и локальные градиенты. backward() считает производные по цепному правилу."
+      },
+      {
+        title: "Инициализация весов",
+        lines: "74-90",
+        text: "Матрицы весов создаются вручную как списки списков Value. Это и есть trainable-параметры."
+      },
+      {
+        title: "Forward GPT",
+        lines: "92-144",
+        text: "Функция gpt() делает embedding + attention + MLP и возвращает logits следующего символа."
+      },
+      {
+        title: "Обучение",
+        lines: "151-184",
+        text: "Для каждой позиции считается NLL, затем backward(), потом шаг Adam с уменьшением learning rate."
+      },
+      {
+        title: "Генерация",
+        lines: "186-200",
+        text: "После обучения модель генерирует имена: temperature, softmax, случайный выбор следующего токена."
+      }
+    ];
+
+    const codeBlocks = [
+      {
+        key: "data",
+        title: "Данные и токены",
+        lines: "15-27",
+        desc: "Код скачивает файл имён при первом запуске, читает строки, затем строит посимвольный словарь.",
+        snippet: [
+          "docs = [ ... ]",
+          "uchars = sorted(set(''.join(docs)))",
+          "BOS = len(uchars)",
+          "vocab_size = len(uchars) + 1"
+        ].join("\n")
+      },
+      {
+        key: "value",
+        title: "Класс Value и backward",
+        lines: "29-72",
+        desc: "Каждая операция создаёт новый узел с ссылками на детей и локальными производными. Backward проходит граф справа налево.",
+        snippet: [
+          "def __mul__(self, other):",
+          "    return Value(self.data * other.data, (self, other), (other.data, self.data))",
+          "",
+          "def backward(self):",
+          "    ...",
+          "    child.grad += local_grad * v.grad"
+        ].join("\n")
+      },
+      {
+        key: "params",
+        title: "State dict из матриц",
+        lines: "74-90",
+        desc: "Веса хранятся в обычном dict. Никаких модулей/классов слоёв нет, только математика списками.",
+        snippet: [
+          "state_dict = {'wte': ..., 'wpe': ..., 'lm_head': ...}",
+          "state_dict['layer0.attn_wq'] = matrix(n_embd, n_embd)",
+          "state_dict['layer0.mlp_fc1'] = matrix(4*n_embd, n_embd)"
+        ].join("\n")
+      },
+      {
+        key: "gpt",
+        title: "Функция gpt()",
+        lines: "108-144",
+        desc: "На каждом токене строится контекст через keys/values, затем attention по головам и MLP с residual-связями.",
+        snippet: [
+          "q = linear(x, Wq); k = linear(x, Wk); v = linear(x, Wv)",
+          "attn_logits = dot(q_h, k_h[t]) / sqrt(head_dim)",
+          "attn_weights = softmax(attn_logits)",
+          "x = linear(x_attn, Wo)",
+          "x = x + residual"
+        ].join("\n")
+      },
+      {
+        key: "train",
+        title: "Цикл обучения",
+        lines: "151-184",
+        desc: "Для одного документа берётся последовательность токенов, считается средний loss, потом backward и Adam-update.",
+        snippet: [
+          "losses.append(-probs[target_id].log())",
+          "loss = (1/n) * sum(losses)",
+          "loss.backward()",
+          "p.data -= lr_t * m_hat / (v_hat**0.5 + eps)"
+        ].join("\n")
+      },
+      {
+        key: "infer",
+        title: "Генерация",
+        lines: "186-200",
+        desc: "Модель начинает с BOS и шаг за шагом выбирает следующий токен, пока не встретит BOS или не дойдёт до block_size.",
+        snippet: [
+          "probs = softmax([l / temperature for l in logits])",
+          "token_id = random.choices(...weights=[p.data for p in probs])[0]",
+          "if token_id == BOS: break"
+        ].join("\n")
+      }
+    ];
+
+    const loopSteps = [
+      {
+        title: "Выбрать документ и токены",
+        lines: "156-158",
+        text: "Берётся один документ. К нему добавляются BOS в начало и конец, длина режется по block_size."
+      },
+      {
+        title: "Подготовить кэш attention",
+        lines: "161",
+        text: "Для каждого слоя создаются пустые списки keys/values. Они будут расти по мере прохода по позиции."
+      },
+      {
+        title: "Forward по позициям",
+        lines: "163-166",
+        text: "На каждой позиции вычисляется logits следующего символа через gpt(token_id, pos_id, keys, values)."
+      },
+      {
+        title: "Посчитать loss",
+        lines: "167-170",
+        text: "Используется отрицательный логарифм вероятности правильного токена (NLL), затем среднее по последовательности."
+      },
+      {
+        title: "Backward",
+        lines: "172",
+        text: "loss.backward() запускает распространение градиента по графу Value."
+      },
+      {
+        title: "Adam update",
+        lines: "175-182",
+        text: "Для каждого параметра обновляются m и v, делается bias correction и шаг по параметру."
+      },
+      {
+        title: "Логирование шага",
+        lines: "184",
+        text: "Печатается loss на текущем шаге. Это главный индикатор, учится ли модель."
+      }
+    ];
+
+    const tempTokens = ["<BOS>", "a", "n", "m", "r", "l"];
+    const baseLogits = [0.25, 2.15, 1.37, 0.88, 0.31, 0.12];
+    let tempSamples = [];
+
+    function mountReveal() {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("visible");
+          }
+        });
+      }, { threshold: 0.13 });
+      document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+    }
+
+    function mountPipeline() {
+      const container = document.getElementById("pipeline");
+      const info = document.getElementById("pipelineInfo");
+      pipelineStages.forEach((stage, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pipeline-btn";
+        btn.dataset.idx = String(i);
+        btn.innerHTML = `<span class="num">${i + 1}</span>${stage.title}`;
+        btn.addEventListener("click", () => selectPipeline(i));
+        container.appendChild(btn);
+      });
+
+      function selectPipeline(index) {
+        [...container.children].forEach((el, i) => {
+          el.classList.toggle("active", i === index);
+        });
+        const s = pipelineStages[index];
+        info.innerHTML = `
+          <h3>${s.title}</h3>
+          <div class="lines">Строки: ${s.lines}</div>
+          <p>${s.text}</p>
+        `;
+      }
+      selectPipeline(0);
+    }
+
+    function mountCodeMap() {
+      const tabs = document.getElementById("codeTabs");
+      const panel = document.getElementById("mapPanel");
+      codeBlocks.forEach((block, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab-btn";
+        btn.textContent = block.title;
+        btn.addEventListener("click", () => selectBlock(i));
+        tabs.appendChild(btn);
+      });
+
+      function selectBlock(index) {
+        [...tabs.children].forEach((el, i) => el.classList.toggle("active", i === index));
+        const block = codeBlocks[index];
+        panel.innerHTML = `
+          <h3>${block.title}</h3>
+          <p><strong>Строки:</strong> <code>${block.lines}</code></p>
+          <p>${block.desc}</p>
+          <pre class="code-mini">${block.snippet}</pre>
+        `;
+      }
+      selectBlock(0);
+    }
+
+    function fmt(num, digits = 4) {
+      if (!Number.isFinite(num)) {
+        return "NaN";
+      }
+      return Number(num).toFixed(digits);
+    }
+
+    function clamp(val, low, high) {
+      return Math.min(high, Math.max(low, val));
+    }
+
+    function toneFromGrad(g) {
+      const a = clamp(Math.abs(g) / 4, 0, 1);
+      return `rgba(255, 122, 89, ${0.1 + a * 0.7})`;
+    }
+
+    function mountAutogradLab() {
+      const refs = {
+        a: document.getElementById("agA"),
+        b: document.getElementById("agB"),
+        c: document.getElementById("agC"),
+        aOut: document.getElementById("agAOut"),
+        bOut: document.getElementById("agBOut"),
+        cOut: document.getElementById("agCOut"),
+        formula: document.getElementById("agFormula"),
+        grads: document.getElementById("agGrads"),
+        labA: document.getElementById("labA"),
+        labB: document.getElementById("labB"),
+        labC: document.getElementById("labC"),
+        labMul: document.getElementById("labMul"),
+        labAdd: document.getElementById("labAdd"),
+        labRelu: document.getElementById("labRelu"),
+        labLoss: document.getElementById("labLoss"),
+        gradA: document.getElementById("gradA"),
+        gradB: document.getElementById("gradB"),
+        gradC: document.getElementById("gradC"),
+        gradMul: document.getElementById("gradMul"),
+        gradAdd: document.getElementById("gradAdd"),
+        gradRelu: document.getElementById("gradRelu"),
+        nodeA: document.getElementById("nodeA"),
+        nodeB: document.getElementById("nodeB"),
+        nodeC: document.getElementById("nodeC"),
+        nodeMul: document.getElementById("nodeMul"),
+        nodeAdd: document.getElementById("nodeAdd"),
+        nodeRelu: document.getElementById("nodeRelu"),
+        nodeLoss: document.getElementById("nodeLoss")
+      };
+
+      function recalc() {
+        const a = Number(refs.a.value);
+        const b = Number(refs.b.value);
+        const c = Number(refs.c.value);
+        refs.aOut.textContent = a.toFixed(1);
+        refs.bOut.textContent = b.toFixed(1);
+        refs.cOut.textContent = c.toFixed(1);
+
+        const u = a * b;
+        const v = u + c;
+        const r = Math.max(0, v);
+        const loss = r * r;
+
+        const dL_dr = 2 * r;
+        const dr_dv = v > 0 ? 1 : 0;
+        const dL_dv = dL_dr * dr_dv;
+        const dL_du = dL_dv;
+        const dL_dc = dL_dv;
+        const dL_da = dL_du * b;
+        const dL_db = dL_du * a;
+
+        refs.formula.innerHTML = [
+          `u = a * b = ${fmt(a, 2)} * ${fmt(b, 2)} = <strong>${fmt(u, 4)}</strong>`,
+          `v = u + c = ${fmt(u, 4)} + ${fmt(c, 2)} = <strong>${fmt(v, 4)}</strong>`,
+          `r = ReLU(v) = <strong>${fmt(r, 4)}</strong>`,
+          `loss = r^2 = <strong>${fmt(loss, 4)}</strong>`
+        ].join("<br>");
+
+        refs.grads.innerHTML = `
+          <span>dL/da</span><span>${fmt(dL_da)}</span>
+          <span>dL/db</span><span>${fmt(dL_db)}</span>
+          <span>dL/dc</span><span>${fmt(dL_dc)}</span>
+        `;
+
+        refs.labA.textContent = `a = ${fmt(a, 3)}`;
+        refs.labB.textContent = `b = ${fmt(b, 3)}`;
+        refs.labC.textContent = `c = ${fmt(c, 3)}`;
+        refs.labMul.textContent = `u=a*b=${fmt(u, 3)}`;
+        refs.labAdd.textContent = `v=u+c=${fmt(v, 3)}`;
+        refs.labRelu.textContent = `r=ReLU=${fmt(r, 3)}`;
+        refs.labLoss.textContent = `L=r^2=${fmt(loss, 3)}`;
+
+        refs.gradA.textContent = `dL/da = ${fmt(dL_da, 3)}`;
+        refs.gradB.textContent = `dL/db = ${fmt(dL_db, 3)}`;
+        refs.gradC.textContent = `dL/dc = ${fmt(dL_dc, 3)}`;
+        refs.gradMul.textContent = `dL/du = ${fmt(dL_du, 3)}`;
+        refs.gradAdd.textContent = `dL/dv = ${fmt(dL_dv, 3)}`;
+        refs.gradRelu.textContent = `dL/dr = ${fmt(dL_dr, 3)}`;
+
+        refs.nodeA.style.fill = toneFromGrad(dL_da);
+        refs.nodeB.style.fill = toneFromGrad(dL_db);
+        refs.nodeC.style.fill = toneFromGrad(dL_dc);
+        refs.nodeMul.style.fill = toneFromGrad(dL_du);
+        refs.nodeAdd.style.fill = toneFromGrad(dL_dv);
+        refs.nodeRelu.style.fill = toneFromGrad(dL_dr);
+        refs.nodeLoss.style.fill = "rgba(86, 184, 112, 0.42)";
+      }
+
+      [refs.a, refs.b, refs.c].forEach((el) => el.addEventListener("input", recalc));
+      recalc();
+    }
+
+    function softmax(arr) {
+      const mx = Math.max(...arr);
+      const exps = arr.map((x) => Math.exp(x - mx));
+      const sum = exps.reduce((acc, x) => acc + x, 0);
+      return exps.map((x) => x / sum);
+    }
+
+    function buildTokenVector(token, pos, nEmbd) {
+      const code = token === "<BOS>" ? 127 : (token.codePointAt(0) || 0);
+      const out = [];
+      for (let d = 0; d < nEmbd; d += 1) {
+        const val = Math.sin((code + 11) * (d + 1) * 0.031 + pos * 0.41) + Math.cos((d + 1) * 0.19 + code * 0.002);
+        out.push(val);
+      }
+      return out;
+    }
+
+    function project(vec, flavor) {
+      const n = vec.length;
+      const out = [];
+      const k = flavor === "q" ? 0.071 : (flavor === "k" ? 0.089 : 0.057);
+      for (let o = 0; o < n; o += 1) {
+        let s = 0;
+        for (let i = 0; i < n; i += 1) {
+          s += vec[i] * Math.sin((i + 1) * (o + 1) * k);
+        }
+        out.push(s / n);
+      }
+      return out;
+    }
+
+    function dot(a, b) {
+      let s = 0;
+      for (let i = 0; i < a.length; i += 1) {
+        s += a[i] * b[i];
+      }
+      return s;
+    }
+
+    function mountAttentionLab() {
+      const textEl = document.getElementById("attnText");
+      const headEl = document.getElementById("attnHead");
+      const run = document.getElementById("attnRun");
+      const table = document.getElementById("attnMatrix");
+      const note = document.getElementById("attnNote");
+      const info = document.getElementById("attnTokensInfo");
+      const nEmbd = 16;
+      const nHead = 4;
+      const headDim = nEmbd / nHead;
+
+      function recalc() {
+        const raw = (textEl.value || "").trim();
+        const chars = [...raw].slice(0, 9);
+        const tokens = ["<BOS>", ...chars];
+        const head = Number(headEl.value);
+
+        info.textContent = `токены: ${tokens.length} (${tokens.join(" ")})`;
+
+        const x = tokens.map((tok, pos) => buildTokenVector(tok, pos, nEmbd));
+        const q = x.map((vec) => project(vec, "q"));
+        const k = x.map((vec) => project(vec, "k"));
+
+        const hs = head * headDim;
+        const matrix = Array.from({ length: tokens.length }, () => Array(tokens.length).fill(0));
+
+        for (let i = 0; i < tokens.length; i += 1) {
+          const qh = q[i].slice(hs, hs + headDim);
+          const logits = [];
+          for (let j = 0; j <= i; j += 1) {
+            const kh = k[j].slice(hs, hs + headDim);
+            logits.push(dot(qh, kh) / Math.sqrt(headDim));
+          }
+          const probs = softmax(logits);
+          for (let j = 0; j <= i; j += 1) {
+            matrix[i][j] = probs[j];
+          }
+        }
+
+        let html = "<thead><tr><th>q \\ k</th>";
+        tokens.forEach((tok) => { html += `<th>${tok}</th>`; });
+        html += "</tr></thead><tbody>";
+        for (let i = 0; i < tokens.length; i += 1) {
+          html += `<tr><th>${tokens[i]}</th>`;
+          for (let j = 0; j < tokens.length; j += 1) {
+            const val = matrix[i][j];
+            const alpha = j > i ? 0.05 : 0.15 + val * 0.8;
+            const color = j > i ? "rgba(200,214,244,0.35)" : `rgba(255,122,89,${alpha.toFixed(3)})`;
+            const txt = j > i ? "—" : val.toFixed(3);
+            html += `<td style="background:${color};">${txt}</td>`;
+          }
+          html += "</tr>";
+        }
+        html += "</tbody>";
+        table.innerHTML = html;
+
+        note.textContent = `Head ${head + 1}: каждая строка суммируется до 1 только по разрешённым (каузальным) позициям слева от текущего токена.`;
+      }
+
+      run.addEventListener("click", recalc);
+      textEl.addEventListener("input", recalc);
+      headEl.addEventListener("change", recalc);
+      recalc();
+    }
+
+    function fmtInt(x) {
+      return x.toLocaleString("ru-RU");
+    }
+
+    function mountParamCalc() {
+      const refs = {
+        vocab: document.getElementById("pVocab"),
+        embd: document.getElementById("pEmbd"),
+        layer: document.getElementById("pLayer"),
+        block: document.getElementById("pBlock"),
+        vocabOut: document.getElementById("pVocabOut"),
+        embdOut: document.getElementById("pEmbdOut"),
+        layerOut: document.getElementById("pLayerOut"),
+        blockOut: document.getElementById("pBlockOut"),
+        formula: document.getElementById("paramFormula"),
+        barEmbed: document.getElementById("barEmbed"),
+        barTransform: document.getElementById("barTransform"),
+        barHead: document.getElementById("barHead"),
+        summary: document.getElementById("paramSummary")
+      };
+
+      function recalc() {
+        const vocab = Number(refs.vocab.value);
+        const nEmbd = Number(refs.embd.value);
+        const nLayer = Number(refs.layer.value);
+        const block = Number(refs.block.value);
+
+        refs.vocabOut.textContent = String(vocab);
+        refs.embdOut.textContent = String(nEmbd);
+        refs.layerOut.textContent = String(nLayer);
+        refs.blockOut.textContent = String(block);
+
+        const embedParams = vocab * nEmbd + block * nEmbd;
+        const headParams = vocab * nEmbd;
+        const layerParams = nLayer * 12 * nEmbd * nEmbd;
+        const total = embedParams + layerParams + headParams;
+
+        const pe = embedParams / total * 100;
+        const pt = layerParams / total * 100;
+        const ph = headParams / total * 100;
+
+        refs.barEmbed.style.width = `${pe}%`;
+        refs.barTransform.style.width = `${pt}%`;
+        refs.barHead.style.width = `${ph}%`;
+
+        const mem32 = (total * 4) / (1024 * 1024);
+        const mem16 = (total * 2) / (1024 * 1024);
+
+        refs.formula.innerHTML = [
+          `embeddings = vocab_size*n_embd + block_size*n_embd = ${vocab}*${nEmbd} + ${block}*${nEmbd} = <strong>${fmtInt(embedParams)}</strong>`,
+          `transformer = n_layer * 12 * n_embd^2 = ${nLayer} * 12 * ${nEmbd}^2 = <strong>${fmtInt(layerParams)}</strong>`,
+          `lm_head = vocab_size*n_embd = ${vocab}*${nEmbd} = <strong>${fmtInt(headParams)}</strong>`,
+          `total = <strong>${fmtInt(total)}</strong>`
+        ].join("<br>");
+
+        refs.summary.innerHTML = `
+          <article class="param-card"><strong>${fmtInt(embedParams)}</strong><span>Эмбеддинги токена + позиции</span></article>
+          <article class="param-card"><strong>${fmtInt(layerParams)}</strong><span>Все attention + MLP блоки</span></article>
+          <article class="param-card"><strong>${fmtInt(headParams)}</strong><span>LM head</span></article>
+          <article class="param-card"><strong>${mem32.toFixed(3)} MB</strong><span>Память весов в FP32 (${mem16.toFixed(3)} MB в FP16)</span></article>
+        `;
+      }
+
+      [refs.vocab, refs.embd, refs.layer, refs.block].forEach((el) => el.addEventListener("input", recalc));
+      recalc();
+    }
+
+    function mountLoopTimeline() {
+      const list = document.getElementById("loopList");
+      const panel = document.getElementById("loopPanel");
+      const range = document.getElementById("loopRange");
+      const out = document.getElementById("loopRangeOut");
+
+      loopSteps.forEach((s, i) => {
+        const el = document.createElement("article");
+        el.className = "timeline-item";
+        el.dataset.idx = String(i);
+        el.innerHTML = `<p class="title">${i + 1}. ${s.title}</p><div class="meta">строки ${s.lines}</div>`;
+        el.addEventListener("click", () => selectStep(i));
+        list.appendChild(el);
+      });
+
+      function selectStep(index) {
+        [...list.children].forEach((el, i) => el.classList.toggle("active", i === index));
+        const s = loopSteps[index];
+        panel.innerHTML = `
+          <h3>${index + 1}. ${s.title}</h3>
+          <p><strong>Строки кода:</strong> <code>${s.lines}</code></p>
+          <p>${s.text}</p>
+        `;
+        range.value = String(index + 1);
+        out.textContent = `${index + 1} / ${loopSteps.length}`;
+      }
+
+      range.max = String(loopSteps.length);
+      range.addEventListener("input", () => selectStep(Number(range.value) - 1));
+      selectStep(0);
+    }
+
+    function mountAdamLab() {
+      const ids = ["adP", "adG", "adM", "adV", "adT", "adLr", "adB1", "adB2", "adEps"];
+      const refs = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
+      const run = document.getElementById("adamRun");
+      const out = document.getElementById("adamOut");
+      const formula = document.getElementById("adamFormula");
+
+      function recalc() {
+        const p = Number(refs.adP.value);
+        const g = Number(refs.adG.value);
+        const m = Number(refs.adM.value);
+        const v = Number(refs.adV.value);
+        const t = Math.max(1, Math.floor(Number(refs.adT.value)));
+        const lr = Number(refs.adLr.value);
+        const b1 = Number(refs.adB1.value);
+        const b2 = Number(refs.adB2.value);
+        const eps = Number(refs.adEps.value);
+
+        const m1 = b1 * m + (1 - b1) * g;
+        const v1 = b2 * v + (1 - b2) * g * g;
+        const mHat = m1 / (1 - Math.pow(b1, t));
+        const vHat = v1 / (1 - Math.pow(b2, t));
+        const step = lr * mHat / (Math.sqrt(vHat) + eps);
+        const pNew = p - step;
+
+        formula.innerHTML = [
+          `m_t = beta1*m + (1-beta1)*g = ${fmt(m1, 6)}`,
+          `v_t = beta2*v + (1-beta2)*g^2 = ${fmt(v1, 6)}`,
+          `m_hat = m_t / (1-beta1^t) = ${fmt(mHat, 6)}`,
+          `v_hat = v_t / (1-beta2^t) = ${fmt(vHat, 6)}`,
+          `delta = lr * m_hat / (sqrt(v_hat)+eps) = ${fmt(step, 6)}`,
+          `p_new = p - delta = <strong>${fmt(pNew, 6)}</strong>`
+        ].join("<br>");
+
+        out.innerHTML = `
+          <span>m_t</span><span>${fmt(m1, 6)}</span>
+          <span>v_t</span><span>${fmt(v1, 6)}</span>
+          <span>m_hat</span><span>${fmt(mHat, 6)}</span>
+          <span>v_hat</span><span>${fmt(vHat, 6)}</span>
+          <span>delta</span><span>${fmt(step, 6)}</span>
+          <span>p_new</span><span>${fmt(pNew, 6)}</span>
+        `;
+      }
+
+      run.addEventListener("click", recalc);
+      ids.forEach((id) => refs[id].addEventListener("input", recalc));
+      recalc();
+    }
+
+    function mountTemperatureLab() {
+      const range = document.getElementById("tempRange");
+      const out = document.getElementById("tempOut");
+      const bars = document.getElementById("tempBars");
+      const sampleBtn = document.getElementById("sampleOne");
+      const resetBtn = document.getElementById("sampleReset");
+      const info = document.getElementById("sampleInfo");
+      const chips = document.getElementById("sampleChips");
+
+      function distAtTemp(temp) {
+        return softmax(baseLogits.map((x) => x / temp));
+      }
+
+      function renderBars() {
+        const temp = Number(range.value);
+        out.textContent = temp.toFixed(2);
+        const probs = distAtTemp(temp);
+        bars.innerHTML = "";
+        probs.forEach((p, i) => {
+          const row = document.createElement("div");
+          row.className = "dist-row";
+          row.innerHTML = `
+            <span>${tempTokens[i]}</span>
+            <div class="dist-track"><div class="dist-fill" style="width:${(p * 100).toFixed(2)}%"></div></div>
+            <span>${(p * 100).toFixed(1)}%</span>
+          `;
+          bars.appendChild(row);
+        });
+      }
+
+      function sampleOne() {
+        const temp = Number(range.value);
+        const probs = distAtTemp(temp);
+        const r = Math.random();
+        let cdf = 0;
+        let picked = 0;
+        for (let i = 0; i < probs.length; i += 1) {
+          cdf += probs[i];
+          if (r <= cdf) {
+            picked = i;
+            break;
+          }
+        }
+        tempSamples.unshift(`${tempTokens[picked]} @T=${temp.toFixed(2)}`);
+        tempSamples = tempSamples.slice(0, 24);
+        chips.innerHTML = tempSamples.map((s) => `<span class="sample-chip">${s}</span>`).join("");
+        info.textContent = `Выбран токен: ${tempTokens[picked]} (случайное число ${r.toFixed(4)})`;
+      }
+
+      range.addEventListener("input", renderBars);
+      sampleBtn.addEventListener("click", sampleOne);
+      resetBtn.addEventListener("click", () => {
+        tempSamples = [];
+        chips.innerHTML = "";
+        info.textContent = "История очищена";
+      });
+      renderBars();
+    }
+
+    mountReveal();
+    mountPipeline();
+    mountCodeMap();
+    mountAutogradLab();
+    mountAttentionLab();
+    mountParamCalc();
+    mountLoopTimeline();
+    mountAdamLab();
+    mountTemperatureLab();
+  </script>
+</body>
+</html>
